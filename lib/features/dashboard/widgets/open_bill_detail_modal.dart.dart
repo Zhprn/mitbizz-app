@@ -215,6 +215,11 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
 
     final String customerName =
         widget.bill['nama'] ?? widget.bill['customerName'] ?? 'Guest';
+    final String catatan =
+        (widget.bill['notes'] ?? '')
+            .toString()
+            .replaceAll(RegExp(r'\[.*?\]'), '')
+            .trim();
 
     try {
       List<Map<String, dynamic>> diskonBreakdown = [];
@@ -228,7 +233,8 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
       }
       final payload = {
         "paymentMethodId": _selectedPaymentId,
-        "notes": "[LUNAS] $customerName".trim(),
+        // Catatan dari kasir ikut disimpan supaya muncul di riwayat/invoice.
+        "notes": "[LUNAS] ${catatan.isNotEmpty ? catatan : customerName}",
         "subtotal": _subtotal.toInt().toString(),
         "jumlahPajak": _pajak.toInt().toString(),
         "jumlahDiskon": _diskonAmount.toInt().toString(),
@@ -284,6 +290,7 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
                     'tunai': _isTunaiPayment ? bayarValue : _total.toInt(),
                     'kembalian': _isTunaiPayment ? _kembalian : 0,
                     'customerName': customerName,
+                    'catatan': catatan,
                     'nomorAntrian':
                         widget.bill['nomorAntrian'] ??
                         paidOrder['nomorAntrian'] ??
@@ -431,11 +438,12 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
           ),
         ),
         SizedBox(height: isCompact ? 8 : 12),
+        // Tinggi mengikuti isi (dense 24px + padding) supaya teks tidak terpotong.
         SizedBox(
-          height: isCompact ? 36 : 48,
           child: DropdownButtonFormField<String>(
             value: _selectedPaymentId,
             isDense: true,
+            isExpanded: true,
             style: TextStyle(
               fontSize: isCompact ? 12 : 14,
               color: Colors.black,
@@ -446,7 +454,7 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
                     .map(
                       (m) => DropdownMenuItem(
                         value: m['id'].toString(),
-                        child: Text(m['nama']),
+                        child: Text(m['nama'], overflow: TextOverflow.ellipsis),
                       ),
                     )
                     .toList(),

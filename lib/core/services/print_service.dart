@@ -105,6 +105,16 @@ class PrintService {
           orderData['nomorAntrian'].toString().isNotEmpty) {
         bytes += generator.text("Antrian : ${orderData['nomorAntrian']}");
       }
+      // Tag seperti [Dine In]/[LUNAS] dibuang dari notes.
+      final String catatan =
+          (orderData['catatan'] ?? orderData['notes'] ?? '')
+              .toString()
+              .replaceAll(RegExp(r'\[.*?\]'), '')
+              .trim();
+      if (catatan.isNotEmpty &&
+          catatan != (orderData['nama'] ?? orderData['customerName'])) {
+        bytes += generator.text("Catatan : $catatan");
+      }
       bytes += generator.text(
         "Waktu   : ${DateFormat('dd/MM/yy HH:mm').format(DateTime.now())}",
       );

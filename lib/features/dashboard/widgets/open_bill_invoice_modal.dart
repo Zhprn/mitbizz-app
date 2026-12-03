@@ -167,6 +167,10 @@ class OpenBillInvoiceModal extends StatelessWidget {
                   ),
                 ],
               ),
+              if ((orderData['catatan'] ?? '').toString().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _buildMetaText("Catatan", orderData['catatan'].toString()),
+              ],
               const Divider(height: 32, color: Color(0xFFEEEEEE)),
               Container(
                 padding: const EdgeInsets.symmetric(

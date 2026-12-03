@@ -65,6 +65,14 @@ class _InvoiceModalState extends State<InvoiceModal> {
     final String invoiceNo =
         orderData['orderNumber'] ?? orderData['invoiceNumber'] ?? '-';
     final String date = _formatDate(orderData['createdAt']);
+    // Tag seperti [Dine In]/[LUNAS] dibuang; data lama berisi "[LUNAS] <nama>" jadi nama customer disembunyikan.
+    final String notes =
+        (orderData['notes'] ?? '')
+            .toString()
+            .replaceAll(RegExp(r'\[.*?\]'), '')
+            .trim();
+    final bool showNotes =
+        notes.isNotEmpty && notes != orderData['customerName']?.toString();
 
     final String receiptFooter =
         tenantSettings['receiptFooter'] ?? "Terima kasih atas kunjungan Anda!";
@@ -199,6 +207,10 @@ class _InvoiceModalState extends State<InvoiceModal> {
                   ),
                 ],
               ),
+              if (showNotes) ...[
+                const SizedBox(height: 12),
+                _buildMetaText("Catatan", notes),
+              ],
               const Divider(height: 32, color: Color(0xFFEEEEEE)),
               Container(
                 padding: const EdgeInsets.symmetric(

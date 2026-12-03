@@ -806,34 +806,35 @@ class _CheckoutModalState extends State<CheckoutModal> {
         ),
         SizedBox(height: isCompact ? 16 : 20),
         _buildLabel("Metode Pembayaran", isCompact),
-        SizedBox(
-          height: isCompact ? 40 : 48,
-          child: DropdownButtonFormField<String>(
-            value: selectedPaymentMethodId,
-            isDense: true,
-            style: TextStyle(
-              fontSize: isCompact ? 14 : 16,
-              color: Colors.black,
+        // Tanpa SizedBox tinggi tetap: dropdown dense + padding ini sudah 40/48px, tidak terpotong.
+        DropdownButtonFormField<String>(
+          value: selectedPaymentMethodId,
+          isDense: true,
+          isExpanded: true,
+          style: TextStyle(fontSize: isCompact ? 14 : 16, color: Colors.black),
+          iconSize: isCompact ? 20 : 28,
+          items:
+              paymentMethods
+                  .map(
+                    (m) => DropdownMenuItem(
+                      value: m['id'].toString(),
+                      child: Text(m['nama'], overflow: TextOverflow.ellipsis),
+                    ),
+                  )
+                  .toList(),
+          onChanged:
+              (val) => setState(() {
+                selectedPaymentMethodId = val;
+                if (!_isTunaiPayment) {
+                  _bayarController.text = _finalTotalAfterPromo.toString();
+                  _kembalian = 0;
+                }
+              }),
+          decoration: _inputDecoration(isCompact: isCompact).copyWith(
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: isCompact ? 8 : 12,
             ),
-            iconSize: isCompact ? 20 : 28,
-            items:
-                paymentMethods
-                    .map(
-                      (m) => DropdownMenuItem(
-                        value: m['id'].toString(),
-                        child: Text(m['nama']),
-                      ),
-                    )
-                    .toList(),
-            onChanged:
-                (val) => setState(() {
-                  selectedPaymentMethodId = val;
-                  if (!_isTunaiPayment) {
-                    _bayarController.text = _finalTotalAfterPromo.toString();
-                    _kembalian = 0;
-                  }
-                }),
-            decoration: _inputDecoration(isCompact: isCompact),
           ),
         ),
         SizedBox(height: isCompact ? 16 : 20),
@@ -859,6 +860,25 @@ class _CheckoutModalState extends State<CheckoutModal> {
               ),
             ),
             SizedBox(width: isCompact ? 12 : 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildLabel("Catatan", isCompact),
+                  SizedBox(
+                    height: isCompact ? 40 : 48,
+                    child: TextField(
+                      controller: _notesController,
+                      style: TextStyle(fontSize: isCompact ? 14 : 16),
+                      decoration: _inputDecoration(
+                        hint: "Catatan (opsional)",
+                        isCompact: isCompact,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
         if (_isTunaiPayment) ...[
@@ -1177,6 +1197,10 @@ class _CheckoutModalState extends State<CheckoutModal> {
             ),
           ],
         ),
+        if (_notesController.text.trim().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _buildMetaTextInvoice("Catatan", _notesController.text.trim()),
+        ],
         const Divider(height: 32, color: Color(0xFFEEEEEE)),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
