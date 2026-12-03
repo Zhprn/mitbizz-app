@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/shift_provider.dart';
 import '../../../core/widgets/custom_app_bar.dart';
+import '../../../core/widgets/price_edit_dialog.dart';
 import '../widgets/checkout_modal.dart';
 import '../widgets/shift_alert.dart';
 
@@ -170,6 +171,9 @@ class _TransaksiPageState extends State<TransaksiPage> {
             "isAvailable": isAvailable,
             "stock": stock,
             "enableStockTracking": enableTracking,
+            // Price the backend accepts unless the product allows editing.
+            "defaultPrice": priceDouble.round(),
+            "enableEditPrice": p['enableEditPrice'] == true,
           });
         }
 
@@ -253,6 +257,16 @@ class _TransaksiPageState extends State<TransaksiPage> {
     if (success) {
       _showToastOverlay(product['name']);
     }
+  }
+
+  Future<void> _editPrice(Map<String, dynamic> item) async {
+    final result = await showPriceEditDialog(
+      context,
+      productName: item['name'],
+      currentPrice: item['price'],
+      defaultPrice: (item['defaultPrice'] as num?)?.toInt() ?? item['price'],
+    );
+    if (result != null && mounted) setState(() => item['price'] = result);
   }
 
   int get subTotal => cartItems.fold(
@@ -1007,10 +1021,48 @@ class _TransaksiPageState extends State<TransaksiPage> {
                     ),
                   ],
                 ),
-                Text(
-                  "Rp ${_formatRupiah(item['price'] as int)}",
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                ),
+                if (item['enableEditPrice'] == true)
+                  InkWell(
+                    onTap: () => _editPrice(item),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            "Rp ${_formatRupiah(item['price'] as int)}",
+                            style: const TextStyle(
+                              color: Color(0xFF1A73E8),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.edit_outlined,
+                            size: 14,
+                            color: Color(0xFF1A73E8),
+                          ),
+                          if (item['price'] != item['defaultPrice']) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              "awal Rp ${_formatRupiah(item['defaultPrice'] as int)}",
+                              style: TextStyle(
+                                color: Colors.grey.shade500,
+                                fontSize: 11,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  Text(
+                    "Rp ${_formatRupiah(item['price'] as int)}",
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  ),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,

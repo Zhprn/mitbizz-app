@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'dart:convert';
 import '../../../../core/providers/auth_provider.dart';
+import 'package:mitbiz_app/core/widgets/price_edit_dialog.dart';
 import '../../transaksi/widgets/qris_payment_dialog.dart';
 import 'open_bill_invoice_modal.dart';
 
@@ -890,6 +891,16 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
                         '0',
                   ) ??
                   0;
+              if (product['enableEditPrice'] == true) {
+                final chosen = await showPriceEditDialog(
+                  context,
+                  productName: product['nama'] ?? '-',
+                  currentPrice: hargaJual.round(),
+                  defaultPrice: hargaJual.round(),
+                );
+                if (chosen == null) return;
+                hargaJual = chosen.toDouble();
+              }
               final res = await authProv.authenticatedPost(
                 '/api/openbills/${widget.bill['id']}/items',
                 {

@@ -6,6 +6,7 @@ import '../../../core/providers/auth_provider.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import '../../../core/services/print_service.dart';
 import '../../../core/config/api_config.dart';
+import '../../../core/widgets/price_edit_dialog.dart';
 import 'qris_payment_dialog.dart';
 
 class CheckoutModal extends StatefulWidget {
@@ -670,13 +671,55 @@ class _CheckoutModalState extends State<CheckoutModal> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                Text(
-                                  _formatCurrency(item['price']),
-                                  style: TextStyle(
-                                    fontSize: isCompact ? 12 : 14,
-                                    color: Colors.grey.shade600,
+                                if (item['enableEditPrice'] == true)
+                                  InkWell(
+                                    onTap: () async {
+                                      final result = await showPriceEditDialog(
+                                        context,
+                                        productName: item['name'],
+                                        currentPrice: item['price'],
+                                        defaultPrice:
+                                            (item['defaultPrice'] as num?)
+                                                ?.toInt() ??
+                                            item['price'],
+                                      );
+                                      if (result == null || !mounted) return;
+                                      item['price'] = result;
+                                      _recalculateTotals();
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 4,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            _formatCurrency(item['price']),
+                                            style: TextStyle(
+                                              fontSize: isCompact ? 12 : 14,
+                                              color: const Color(0xFF1A73E8),
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          const Icon(
+                                            Icons.edit_outlined,
+                                            size: 14,
+                                            color: Color(0xFF1A73E8),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Text(
+                                    _formatCurrency(item['price']),
+                                    style: TextStyle(
+                                      fontSize: isCompact ? 12 : 14,
+                                      color: Colors.grey.shade600,
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ),
