@@ -33,6 +33,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
   double _taxRate = 0.0;
   String _receiptFooter = 'Terima Kasih';
   bool _enableOrderTipe = false;
+  bool _enableNoHp = false;
 
   @override
   void initState() {
@@ -72,6 +73,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
             _receiptFooter =
                 settings['receiptFooter']?.toString() ?? 'Terima Kasih';
             _enableOrderTipe = settings['enableOrderTipe'] == true;
+            _enableNoHp = settings['enableNoHp'] == true;
           });
         }
       }
@@ -291,6 +293,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
             pajak: pajak,
             total: total,
             enableOrderTipe: _enableOrderTipe,
+            enableNoHp: _enableNoHp,
             tenantSettings: {'receiptFooter': _receiptFooter},
             onSuccess: () {
               setState(() {

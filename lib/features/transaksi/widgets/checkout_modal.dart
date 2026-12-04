@@ -16,6 +16,7 @@ class CheckoutModal extends StatefulWidget {
   final int pajak;
   final int total;
   final bool enableOrderTipe;
+  final bool enableNoHp;
   final VoidCallback onSuccess;
   final VoidCallback onCartChanged;
   final Map<String, dynamic> tenantSettings;
@@ -30,6 +31,7 @@ class CheckoutModal extends StatefulWidget {
     required this.onSuccess,
     required this.onCartChanged,
     required this.enableOrderTipe,
+    this.enableNoHp = false,
     this.tenantSettings = const {},
   });
 
@@ -49,6 +51,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
   final TextEditingController _bayarController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
   final TextEditingController _customerNameController = TextEditingController();
+  final TextEditingController _noHpController = TextEditingController();
 
   int _kembalian = 0;
   String _finalCustomerName = 'Guest';
@@ -63,6 +66,12 @@ class _CheckoutModalState extends State<CheckoutModal> {
   }
 
   int get _finalTotalAfterPromo => _localTotal - _promoDiscountAmount;
+
+  String? get _noHp {
+    final v = _noHpController.text.trim();
+    return widget.enableNoHp && v.isNotEmpty ? v : null;
+  }
+
   int _localSubTotal = 0;
   int _localTotal = 0;
   int _localPajak = 0;
@@ -93,6 +102,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
     _bayarController.dispose();
     _notesController.dispose();
     _customerNameController.dispose();
+    _noHpController.dispose();
     super.dispose();
   }
 
@@ -314,6 +324,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
       "notes": finalNotes,
       "completedAt": DateTime.now().toIso8601String(),
       "nama": _finalCustomerName,
+      "noHp": _noHp,
       "tipe": tipeOrder,
       "bayar": bayarValue.toString(),
       "kembali": _kembalian.toString(),
@@ -394,6 +405,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
         "outletId": authProv.outletId,
         "notes": notes,
         "nama": _finalCustomerName,
+        "noHp": _noHp,
         "nomorAntrian": "1",
         "items":
             widget.cartItems
@@ -426,6 +438,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
               (_localSubTotal + _localPajak - _finalTotalAfterPromo).toString(),
           "notes": notes,
           "nama": _finalCustomerName,
+          "noHp": _noHp,
           "tipe": _orderType == "Take Away" ? "take_away" : "dine_in",
         },
       );
@@ -441,7 +454,9 @@ class _CheckoutModalState extends State<CheckoutModal> {
         });
       } else {
         messenger.showSnackBar(
-          const SnackBar(content: Text("Belum dibayar, tersimpan di Open Bill")),
+          const SnackBar(
+            content: Text("Belum dibayar, tersimpan di Open Bill"),
+          ),
         );
         Navigator.pop(context);
       }
@@ -490,6 +505,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
       "outletId": authProv.outletId,
       "notes": finalNotes,
       "nama": _finalCustomerName,
+      "noHp": _noHp,
       "nomorAntrian": "1",
       "items":
           widget.cartItems
@@ -924,6 +940,30 @@ class _CheckoutModalState extends State<CheckoutModal> {
             ),
           ],
         ),
+        if (widget.enableNoHp) ...[
+          SizedBox(height: isCompact ? 16 : 20),
+          _buildLabel("Nomor HP", isCompact),
+          SizedBox(
+            height: isCompact ? 40 : 48,
+            child: TextField(
+              controller: _noHpController,
+              keyboardType: TextInputType.phone,
+              maxLength: 20,
+              buildCounter:
+                  (
+                    _, {
+                    required currentLength,
+                    required isFocused,
+                    maxLength,
+                  }) => null,
+              style: TextStyle(fontSize: isCompact ? 14 : 16),
+              decoration: _inputDecoration(
+                hint: "08xxxxxxxxxx",
+                isCompact: isCompact,
+              ),
+            ),
+          ),
+        ],
         if (_isTunaiPayment) ...[
           SizedBox(height: isCompact ? 16 : 20),
           Row(

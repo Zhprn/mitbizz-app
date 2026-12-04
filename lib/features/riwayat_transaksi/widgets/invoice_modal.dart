@@ -207,6 +207,10 @@ class _InvoiceModalState extends State<InvoiceModal> {
                   ),
                 ],
               ),
+              if (tenantSettings['enableNoHp'] == true) ...[
+                const SizedBox(height: 12),
+                _buildMetaText("No. HP", orderData['noHp']?.toString() ?? '-'),
+              ],
               if (showNotes) ...[
                 const SizedBox(height: 12),
                 _buildMetaText("Catatan", notes),
