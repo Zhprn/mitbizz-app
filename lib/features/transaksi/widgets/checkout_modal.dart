@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mitbiz_app/core/widgets/loading_overlay.dart';
 import 'dart:convert';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -1438,19 +1439,22 @@ class _CheckoutModalState extends State<CheckoutModal> {
                     printOutletData['tenant']['settings']['receiptFooter'] =
                         receiptFooter;
 
-                    await PrintService.printInvoice(
-                      device: connected.first,
-                      orderData: {
-                        ..._orderData,
-                        'tunai': _finalJumlahBayar,
-                        'kembalian': _finalKembalian,
-                        'customerName': _finalCustomerName,
-                        'paymentMethodName': paymentMethodName,
-                        'cashierName': authProv.user?.name ?? 'Kasir',
-                      },
-                      outletData: printOutletData,
-                      orderItems: _fetchedOrderItems,
-                      logoUrl: fullImageUrl.isNotEmpty ? fullImageUrl : null,
+                    await withLoading(
+                      context,
+                      () => PrintService.printInvoice(
+                        device: connected.first,
+                        orderData: {
+                          ..._orderData,
+                          'tunai': _finalJumlahBayar,
+                          'kembalian': _finalKembalian,
+                          'customerName': _finalCustomerName,
+                          'paymentMethodName': paymentMethodName,
+                          'cashierName': authProv.user?.name ?? 'Kasir',
+                        },
+                        outletData: printOutletData,
+                        orderItems: _fetchedOrderItems,
+                        logoUrl: fullImageUrl.isNotEmpty ? fullImageUrl : null,
+                      ),
                     );
                   } catch (e) {
                     ScaffoldMessenger.of(

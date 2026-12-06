@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mitbiz_app/core/widgets/loading_overlay.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -469,7 +470,10 @@ class _DashboardPageState extends State<DashboardPage> {
                 () =>
                     shiftProv.isShiftActive
                         ? _showClosingShiftModal()
-                        : shiftProv.startShift(authProv),
+                        : withLoading(
+                          context,
+                          () => shiftProv.startShift(authProv),
+                        ),
             icon: Icon(
               shiftProv.isShiftActive ? Icons.stop : Icons.play_arrow,
               size: isMobile ? 14 : 20,
@@ -536,12 +540,15 @@ class _DashboardPageState extends State<DashboardPage> {
               ElevatedButton(
                 onPressed: () async {
                   if (_formKey.currentState!.validate()) {
-                    final success = await context
-                        .read<ShiftProvider>()
-                        .stopShift(context.read<AuthProvider>(), {
-                          "jumlahTutup": tutupController.text,
-                          "catatan": catatanController.text,
-                        });
+                    final success = await withLoading(
+                      context,
+                      () => context
+                          .read<ShiftProvider>()
+                          .stopShift(context.read<AuthProvider>(), {
+                            "jumlahTutup": tutupController.text,
+                            "catatan": catatanController.text,
+                          }),
+                    );
                     if (success && mounted) {
                       Navigator.pop(context);
                       _fetchDashboardData();

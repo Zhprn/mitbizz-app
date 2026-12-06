@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:mitbiz_app/core/widgets/loading_overlay.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/shift_provider.dart';
@@ -102,7 +103,10 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
                   color: Colors.red.shade600,
                   size: isLargeScreen ? 24 : (isMobile ? 18 : 20),
                   onTap: () async {
-                    await context.read<AuthProvider>().signOut();
+                    await withLoading(
+                      context,
+                      () => context.read<AuthProvider>().signOut(),
+                    );
                     if (context.mounted) {
                       Navigator.pushReplacementNamed(context, AppRoutes.login);
                     }

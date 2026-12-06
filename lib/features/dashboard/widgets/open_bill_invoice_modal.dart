@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mitbiz_app/core/widgets/loading_overlay.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import '../../../core/config/api_config.dart';
@@ -355,13 +356,16 @@ class OpenBillInvoiceModal extends StatelessWidget {
                             );
                             return;
                           }
-                          await PrintService.printInvoice(
-                            device: connected.first,
-                            orderData: orderData,
-                            outletData: outletData,
-                            orderItems: orderItems,
-                            logoUrl:
-                                fullImageUrl.isNotEmpty ? fullImageUrl : null,
+                          await withLoading(
+                            context,
+                            () => PrintService.printInvoice(
+                              device: connected.first,
+                              orderData: orderData,
+                              outletData: outletData,
+                              orderItems: orderItems,
+                              logoUrl:
+                                  fullImageUrl.isNotEmpty ? fullImageUrl : null,
+                            ),
                           );
                         } catch (e) {
                           debugPrint("Print Error: $e");

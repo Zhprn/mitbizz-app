@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mitbiz_app/core/widgets/loading_overlay.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'dart:convert';
@@ -142,8 +143,11 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
   Future<void> _deleteProduct(String itemId, int index) async {
     final authProv = context.read<AuthProvider>();
     try {
-      final res = await authProv.authenticatedDelete(
-        '/api/openbills/${widget.bill['id']}/items/$itemId',
+      final res = await withLoading(
+        context,
+        () => authProv.authenticatedDelete(
+          '/api/openbills/${widget.bill['id']}/items/$itemId',
+        ),
       );
       if (res.statusCode == 200 || res.statusCode == 204) {
         setState(() {
@@ -901,15 +905,18 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
                 if (chosen == null) return;
                 hargaJual = chosen.toDouble();
               }
-              final res = await authProv.authenticatedPost(
-                '/api/openbills/${widget.bill['id']}/items',
-                {
-                  "productId": product['id'],
-                  "quantity": 1,
-                  "hargaSatuan": hargaJual.toString(),
-                  "jumlahDiskon": "0",
-                  "total": hargaJual.toString(),
-                },
+              final res = await withLoading(
+                context,
+                () => authProv.authenticatedPost(
+                  '/api/openbills/${widget.bill['id']}/items',
+                  {
+                    "productId": product['id'],
+                    "quantity": 1,
+                    "hargaSatuan": hargaJual.toString(),
+                    "jumlahDiskon": "0",
+                    "total": hargaJual.toString(),
+                  },
+                ),
               );
               if (res.statusCode == 200 || res.statusCode == 201) {
                 Navigator.pop(context);
