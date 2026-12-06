@@ -277,8 +277,6 @@ class _TransaksiPageState extends State<TransaksiPage> {
         sum + ((item['price'] as num).toInt() * (item['qty'] as int)),
   );
 
-  int get diskonAmount => 0;
-
   int get pajak => (subTotal * (_taxRate / 100)).toInt();
   int get total => subTotal + pajak;
 
@@ -288,10 +286,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
       builder:
           (context) => CheckoutModal(
             cartItems: cartItems,
-            subTotal: subTotal,
-            diskon: diskonAmount,
-            pajak: pajak,
-            total: total,
+            taxRate: _taxRate,
             enableOrderTipe: _enableOrderTipe,
             enableNoHp: _enableNoHp,
             tenantSettings: {'receiptFooter': _receiptFooter},

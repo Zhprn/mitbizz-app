@@ -11,10 +11,7 @@ import 'qris_payment_dialog.dart';
 
 class CheckoutModal extends StatefulWidget {
   final List<Map<String, dynamic>> cartItems;
-  final int subTotal;
-  final int diskon;
-  final int pajak;
-  final int total;
+  final double taxRate;
   final bool enableOrderTipe;
   final bool enableNoHp;
   final VoidCallback onSuccess;
@@ -24,10 +21,7 @@ class CheckoutModal extends StatefulWidget {
   const CheckoutModal({
     super.key,
     required this.cartItems,
-    required this.subTotal,
-    required this.diskon,
-    required this.pajak,
-    required this.total,
+    required this.taxRate,
     required this.onSuccess,
     required this.onCartChanged,
     required this.enableOrderTipe,
@@ -59,23 +53,31 @@ class _CheckoutModalState extends State<CheckoutModal> {
   int _finalKembalian = 0;
   String _orderType = 'Dine In';
 
+  // Semua dihitung ulang dari keranjang, karena qty/harga bisa diubah di modal ini.
+  int get _localSubTotal => widget.cartItems.fold(
+    0,
+    (sum, item) =>
+        sum + ((item['price'] as num).toInt() * (item['qty'] as int)),
+  );
+
   int get _promoDiscountAmount {
     if (_selectedDiscount == null) return 0;
     double rate = double.tryParse(_selectedDiscount!['rate'].toString()) ?? 0;
-    return (widget.subTotal * (rate / 100)).toInt();
+    return (_localSubTotal * (rate / 100)).toInt();
   }
 
-  int get _finalTotalAfterPromo => _localTotal - _promoDiscountAmount;
+  // Pajak dari harga setelah diskon, sama seperti open_bill_detail_modal.
+  int get _localPajak =>
+      ((_localSubTotal - _promoDiscountAmount) * (widget.taxRate / 100))
+          .toInt();
+
+  int get _finalTotalAfterPromo =>
+      _localSubTotal - _promoDiscountAmount + _localPajak;
 
   String? get _noHp {
     final v = _noHpController.text.trim();
     return widget.enableNoHp && v.isNotEmpty ? v : null;
   }
-
-  int _localSubTotal = 0;
-  int _localTotal = 0;
-  int _localPajak = 0;
-  int _localDiskon = 0;
 
   Map<String, dynamic> _outletData = {};
   Map<String, dynamic> _tenantSettings = {};
@@ -87,11 +89,6 @@ class _CheckoutModalState extends State<CheckoutModal> {
   void initState() {
     super.initState();
     _fetchInitialData();
-
-    _localSubTotal = widget.subTotal;
-    _localTotal = widget.total;
-    _localPajak = widget.pajak;
-    _localDiskon = widget.diskon;
 
     _bayarController.addListener(_calculateChange);
   }
@@ -116,22 +113,6 @@ class _CheckoutModalState extends State<CheckoutModal> {
   }
 
   void _recalculateTotals() {
-    int newSubTotal = 0;
-    for (var item in widget.cartItems) {
-      int price =
-          item['price'] is int
-              ? item['price']
-              : int.parse(item['price'].toString());
-      int qty =
-          item['qty'] is int ? item['qty'] : int.parse(item['qty'].toString());
-      newSubTotal += (price * qty);
-    }
-
-    setState(() {
-      _localSubTotal = newSubTotal;
-      _localTotal = _localSubTotal + _localPajak - _localDiskon;
-    });
-
     _calculateChange();
     widget.onCartChanged();
   }
@@ -317,7 +298,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
       "status": "complete",
       "subtotal": _localSubTotal.toString(),
       "jumlahPajak": _localPajak.toString(),
-      "jumlahDiskon": (_localDiskon + _promoDiscountAmount).toString(),
+      "jumlahDiskon": _promoDiscountAmount.toString(),
       "diskonBreakdown": [],
       "paymentMethodId": selectedPaymentMethodId,
       "total": _finalTotalAfterPromo.toString(),
@@ -617,7 +598,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
                 color: Colors.red,
                 isCompact: isCompact,
               ),
-              _summaryRowItem("Pajak", widget.pajak, isCompact: isCompact),
+              _summaryRowItem("Pajak", _localPajak, isCompact: isCompact),
               Divider(height: isCompact ? 16 : 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
