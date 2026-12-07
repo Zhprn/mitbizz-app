@@ -15,6 +15,8 @@ class CheckoutModal extends StatefulWidget {
   final double taxRate;
   final bool enableOrderTipe;
   final bool enableNoHp;
+  // Mode barbershop: kolom Catatan diganti pilihan capster (wajib).
+  final bool barbershopMode;
   final VoidCallback onSuccess;
   final VoidCallback onCartChanged;
   final Map<String, dynamic> tenantSettings;
@@ -27,6 +29,7 @@ class CheckoutModal extends StatefulWidget {
     required this.onCartChanged,
     required this.enableOrderTipe,
     this.enableNoHp = false,
+    this.barbershopMode = false,
     this.tenantSettings = const {},
   });
 
@@ -45,6 +48,8 @@ class _CheckoutModalState extends State<CheckoutModal> {
   List<dynamic> _fetchedOrderItems = [];
 
   List<dynamic> paymentMethods = [];
+  List<dynamic> _capsters = [];
+  String? _capsterId;
   String? selectedPaymentMethodId;
   final TextEditingController _bayarController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
@@ -207,9 +212,32 @@ class _CheckoutModalState extends State<CheckoutModal> {
     }
   }
 
+  Future<void> _fetchCapsters(AuthProvider authProv) async {
+    try {
+      final res = await authProv.authenticatedGet(
+        '/api/capsters?tenantId=${authProv.tenantId}&isActive=true&limit=100',
+      );
+      if (res.statusCode == 200 && mounted) {
+        setState(() => _capsters = json.decode(res.body)['data']['data'] ?? []);
+      }
+    } catch (e) {
+      debugPrint("Error Fetching Capster: $e");
+    }
+  }
+
+  /// true (dan memberi tahu kasir) bila mode barbershop aktif tapi capster belum dipilih.
+  bool _capsterMissing() {
+    if (!widget.barbershopMode || _capsterId != null) return false;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text("Pilih capster dulu!")));
+    return true;
+  }
+
   Future<void> _fetchInitialData() async {
     final authProv = context.read<AuthProvider>();
     final myOutletId = authProv.outletId;
+    if (widget.barbershopMode) _fetchCapsters(authProv);
 
     fetchQrisEnabled(authProv).then((enabled) {
       if (mounted) setState(() => _qrisEnabled = enabled);
@@ -266,6 +294,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
   }
 
   Future<void> _processCheckout() async {
+    if (_capsterMissing()) return;
     if (_qrisEnabled && isQrisMethod(paymentMethods, selectedPaymentMethodId)) {
       return _processQris();
     }
@@ -310,6 +339,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
       "completedAt": DateTime.now().toIso8601String(),
       "nama": _finalCustomerName,
       "noHp": _noHp,
+      "capsterId": _capsterId,
       "tipe": tipeOrder,
       "bayar": bayarValue.toString(),
       "kembali": _kembalian.toString(),
@@ -390,6 +420,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
         "notes": notes,
         "nama": _finalCustomerName,
         "noHp": _noHp,
+        "capsterId": _capsterId,
         "nomorAntrian": "1",
         "items":
             widget.cartItems
@@ -461,6 +492,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
   }
 
   Future<void> _processOpenBill() async {
+    if (_capsterMissing()) return;
     if (_customerNameController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Nama customer wajib diisi!")),
@@ -487,6 +519,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
       "notes": finalNotes,
       "nama": _finalCustomerName,
       "noHp": _noHp,
+      "capsterId": _capsterId,
       "nomorAntrian": "1",
       "items":
           widget.cartItems
@@ -904,18 +937,60 @@ class _CheckoutModalState extends State<CheckoutModal> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildLabel("Catatan", isCompact),
-                  SizedBox(
-                    height: isCompact ? 40 : 48,
-                    child: TextField(
-                      controller: _notesController,
-                      style: TextStyle(fontSize: isCompact ? 14 : 16),
+                  _buildLabel(
+                    widget.barbershopMode ? "Capster" : "Catatan",
+                    isCompact,
+                  ),
+                  if (widget.barbershopMode)
+                    DropdownButtonFormField<String>(
+                      initialValue: _capsterId,
+                      isDense: true,
+                      isExpanded: true,
+                      hint: Text(
+                        _capsters.isEmpty
+                            ? "Belum ada capster, tambahkan di web"
+                            : "Pilih capster",
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      style: TextStyle(
+                        fontSize: isCompact ? 14 : 16,
+                        color: Colors.black,
+                      ),
+                      iconSize: isCompact ? 20 : 28,
+                      items:
+                          _capsters
+                              .map(
+                                (c) => DropdownMenuItem(
+                                  value: c['id'].toString(),
+                                  child: Text(
+                                    c['nama'] ?? '-',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                      onChanged: (val) => setState(() => _capsterId = val),
                       decoration: _inputDecoration(
-                        hint: "Catatan (opsional)",
                         isCompact: isCompact,
+                      ).copyWith(
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: isCompact ? 8 : 12,
+                        ),
+                      ),
+                    )
+                  else
+                    SizedBox(
+                      height: isCompact ? 40 : 48,
+                      child: TextField(
+                        controller: _notesController,
+                        style: TextStyle(fontSize: isCompact ? 14 : 16),
+                        decoration: _inputDecoration(
+                          hint: "Catatan (opsional)",
+                          isCompact: isCompact,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),

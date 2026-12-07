@@ -34,6 +34,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
   String _receiptFooter = 'Terima Kasih';
   bool _enableOrderTipe = false;
   bool _enableNoHp = false;
+  bool _barbershopMode = false;
 
   @override
   void initState() {
@@ -74,6 +75,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
                 settings['receiptFooter']?.toString() ?? 'Terima Kasih';
             _enableOrderTipe = settings['enableOrderTipe'] == true;
             _enableNoHp = settings['enableNoHp'] == true;
+            _barbershopMode = settings['barbershopMode'] == true;
           });
         }
       }
@@ -289,6 +291,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
             taxRate: _taxRate,
             enableOrderTipe: _enableOrderTipe,
             enableNoHp: _enableNoHp,
+            barbershopMode: _barbershopMode,
             tenantSettings: {'receiptFooter': _receiptFooter},
             onSuccess: () {
               setState(() {
