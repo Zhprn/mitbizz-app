@@ -6,6 +6,7 @@ import 'dart:convert';
 import '../../../../core/providers/auth_provider.dart';
 import 'package:mitbiz_app/core/widgets/price_edit_dialog.dart';
 import '../../transaksi/widgets/qris_payment_dialog.dart';
+import '../../transaksi/widgets/static_qris_dialog.dart';
 import 'open_bill_invoice_modal.dart';
 
 class OpenBillDetailModal extends StatefulWidget {
@@ -31,6 +32,7 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
   Map<String, dynamic>? _selectedDiscount;
   bool _isSubmitting = false;
   bool _qrisEnabled = false;
+  bool _staticQris = false;
   bool _isLoadingMethods = true;
   String _receiptFooter = 'Terima Kasih';
   double _taxRate = 0.0;
@@ -89,6 +91,7 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
         );
         double tempTaxRate = 0.0;
         String tempReceiptFooter = 'Terima Kasih';
+        bool tempStaticQris = false;
         final tenantId =
             fetchedOutletData['tenantId'] ?? fetchedOutletData['tenant']?['id'];
         if (tenantId != null) {
@@ -104,6 +107,7 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
                 0.0;
             tempReceiptFooter =
                 tenantSettings['receiptFooter']?.toString() ?? 'Terima Kasih';
+            tempStaticQris = tenantSettings['qrisMode'] == 'static';
             if (fetchedOutletData['tenant'] == null) {
               fetchedOutletData['tenant'] = {};
             }
@@ -115,6 +119,7 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
             _outletData = fetchedOutletData;
             _taxRate = tempTaxRate;
             _receiptFooter = tempReceiptFooter;
+            _staticQris = tempStaticQris;
           });
           _calculateChange();
         }
@@ -216,6 +221,15 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
     }
 
     final authProv = context.read<AuthProvider>();
+    final isQris = isQrisMethod(_allPaymentMethods, _selectedPaymentId);
+    if (isQris && _staticQris) {
+      final paid = await showStaticQris(
+        context,
+        total: _total.toInt(),
+        tenantId: authProv.tenantId,
+      );
+      if (!paid || !mounted) return;
+    }
     setState(() => _isSubmitting = true);
 
     final String customerName =
@@ -247,7 +261,7 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
         "total": _total.toInt().toString(),
       };
       Map<String, dynamic>? responseData;
-      if (_qrisEnabled && isQrisMethod(_allPaymentMethods, _selectedPaymentId)) {
+      if (_qrisEnabled && !_staticQris && isQris) {
         responseData = await payWithQris(
           context,
           orderId: () async => widget.bill['id'].toString(),

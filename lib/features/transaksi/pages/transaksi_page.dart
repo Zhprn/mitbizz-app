@@ -35,6 +35,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
   bool _enableOrderTipe = false;
   bool _enableNoHp = false;
   bool _barbershopMode = false;
+  bool _staticQris = false;
 
   @override
   void initState() {
@@ -76,6 +77,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
             _enableOrderTipe = settings['enableOrderTipe'] == true;
             _enableNoHp = settings['enableNoHp'] == true;
             _barbershopMode = settings['barbershopMode'] == true;
+            _staticQris = settings['qrisMode'] == 'static';
           });
         }
       }
@@ -292,6 +294,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
             enableOrderTipe: _enableOrderTipe,
             enableNoHp: _enableNoHp,
             barbershopMode: _barbershopMode,
+            staticQris: _staticQris,
             tenantSettings: {'receiptFooter': _receiptFooter},
             onSuccess: () {
               setState(() {

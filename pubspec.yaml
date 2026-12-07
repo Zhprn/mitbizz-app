@@ -46,6 +46,7 @@ dependencies:
   flutter_dotenv: ^6.0.0
   webview_flutter: ^4.14.1
   qr_flutter: ^4.1.0
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:

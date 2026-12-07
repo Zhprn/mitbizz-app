@@ -9,6 +9,7 @@ import '../../../core/services/print_service.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/widgets/price_edit_dialog.dart';
 import 'qris_payment_dialog.dart';
+import 'static_qris_dialog.dart';
 
 class CheckoutModal extends StatefulWidget {
   final List<Map<String, dynamic>> cartItems;
@@ -17,6 +18,8 @@ class CheckoutModal extends StatefulWidget {
   final bool enableNoHp;
   // Mode barbershop: kolom Catatan diganti pilihan capster (wajib).
   final bool barbershopMode;
+  // QRIS statis: gambar QR toko, kasir konfirmasi sendiri (bukan DOKU).
+  final bool staticQris;
   final VoidCallback onSuccess;
   final VoidCallback onCartChanged;
   final Map<String, dynamic> tenantSettings;
@@ -30,6 +33,7 @@ class CheckoutModal extends StatefulWidget {
     required this.enableOrderTipe,
     this.enableNoHp = false,
     this.barbershopMode = false,
+    this.staticQris = false,
     this.tenantSettings = const {},
   });
 
@@ -369,7 +373,17 @@ class _CheckoutModalState extends State<CheckoutModal> {
 
   Future<void> _processCheckout() async {
     if (_capsterMissing()) return;
-    if (_qrisEnabled && isQrisMethod(paymentMethods, selectedPaymentMethodId)) {
+    final isQris = isQrisMethod(paymentMethods, selectedPaymentMethodId);
+    if (isQris && widget.staticQris) {
+      final paid = await showStaticQris(
+        context,
+        total: _finalTotalAfterPromo,
+        tenantId: context.read<AuthProvider>().tenantId,
+      );
+      if (!paid || !mounted) return;
+      // Non-tunai: dibayar pas, lalu lanjut sebagai pembayaran biasa.
+      _bayarController.text = _finalTotalAfterPromo.toString();
+    } else if (_qrisEnabled && isQris) {
       return _processQris();
     }
 
