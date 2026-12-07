@@ -22,13 +22,50 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
 
   int currentPage = 1;
   int totalPages = 1;
+  int _total = 0;
+
+  // Filter dikirim ke API; null = semua.
+  List<dynamic> _capsters = [];
+  String? _capsterFilter;
+  DateTimeRange? _period;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       fetchTransactions();
+      _fetchCapsters();
     });
+  }
+
+  /// Semua capster, termasuk yang nonaktif: transaksi lamanya tetap perlu difilter.
+  /// Tenant tanpa capster (bukan barbershop) tidak melihat filter ini.
+  Future<void> _fetchCapsters() async {
+    final authProv = context.read<AuthProvider>();
+    try {
+      final res = await authProv.authenticatedGet(
+        '/api/capsters?tenantId=${authProv.tenantId}&limit=100',
+      );
+      if (res.statusCode == 200 && mounted) {
+        setState(() => _capsters = json.decode(res.body)['data']['data'] ?? []);
+      }
+    } catch (e) {
+      debugPrint("Error Fetching Capster: $e");
+    }
+  }
+
+  Future<void> _pickPeriod() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: now,
+      initialDateRange: _period,
+      helpText: "Pilih Periode",
+    );
+    if (picked == null) return;
+    setState(() => _period = picked);
+    fetchTransactions(page: 1);
   }
 
   @override
@@ -58,9 +95,17 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
         return;
       }
 
+      final ymd = DateFormat('yyyy-MM-dd');
+      final filters =
+          [
+            if (_capsterFilter != null) '&capsterId=$_capsterFilter',
+            if (_period != null)
+              '&startDate=${ymd.format(_period!.start)}&endDate=${ymd.format(_period!.end)}',
+          ].join();
+
       final responses = await Future.wait([
         authProv.authenticatedGet(
-          '/api/orders?outletId=$outletId&page=$page&limit=10',
+          '/api/orders?outletId=$outletId&page=$page&limit=10$filters',
         ),
         authProv.authenticatedGet('/api/order-items?outletId=$outletId'),
       ]);
@@ -79,10 +124,14 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
         }
 
         int parsedTotalPages = 1;
-        if (orderJson['data'] is Map && orderJson['data']['meta'] != null) {
-          parsedTotalPages = orderJson['data']['meta']['totalPages'] ?? 1;
-        } else if (orderJson['meta'] != null) {
-          parsedTotalPages = orderJson['meta']['totalPages'] ?? 1;
+        int parsedTotal = orders.length;
+        final meta =
+            orderJson['data'] is Map
+                ? orderJson['data']['meta']
+                : orderJson['meta'];
+        if (meta != null) {
+          parsedTotalPages = meta['totalPages'] ?? 1;
+          parsedTotal = meta['total'] ?? parsedTotal;
         }
 
         List<dynamic> allItems = [];
@@ -112,6 +161,7 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
             transactionData = orders;
             currentPage = page;
             totalPages = parsedTotalPages;
+            _total = parsedTotal;
             isLoading = false;
           });
           _filterSearch(_searchController.text);
@@ -356,7 +406,7 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                 ),
-                _buildSearchField(isMobile, screenWidth),
+                _buildFilters(isMobile, screenWidth),
                 if (isLoading)
                   const Padding(
                     padding: EdgeInsets.all(60.0),
@@ -393,42 +443,135 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
     );
   }
 
-  Widget _buildSearchField(bool isMobile, double screenWidth) {
+  OutlineInputBorder _filterBorder() => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(8),
+    borderSide: BorderSide(color: Colors.grey.shade200),
+  );
+
+  Widget _buildFilters(bool isMobile, double screenWidth) {
+    final dayMonth = DateFormat('d MMM yyyy', 'id_ID');
     return Padding(
       padding: const EdgeInsets.all(16.0),
-      child: SizedBox(
-        width: isMobile ? screenWidth - 80 : 400,
-        height: 40,
-        child: TextField(
-          controller: _searchController,
-          onChanged: _filterSearch,
-          decoration: InputDecoration(
-            hintText: "Cari nomor invoice...",
-            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-            prefixIcon: Icon(
-              Icons.search,
-              color: Colors.grey.shade400,
-              size: 20,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _buildSearchField(isMobile, screenWidth),
+          if (_capsters.isNotEmpty)
+            SizedBox(
+              width: 200,
+              height: 40,
+              child: DropdownButtonFormField<String?>(
+                initialValue: _capsterFilter,
+                isExpanded: true,
+                isDense: true,
+                style: const TextStyle(fontSize: 14, color: Colors.black87),
+                decoration: InputDecoration(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  border: _filterBorder(),
+                  enabledBorder: _filterBorder(),
+                ),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text("Semua Capster"),
+                  ),
+                  ..._capsters.map(
+                    (c) => DropdownMenuItem<String?>(
+                      value: c['id'].toString(),
+                      child: Text(
+                        c['nama'] ?? '-',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+                onChanged: (value) {
+                  setState(() => _capsterFilter = value);
+                  fetchTransactions(page: 1);
+                },
+              ),
             ),
-            suffixIcon:
-                _searchController.text.isNotEmpty
-                    ? IconButton(
-                      icon: const Icon(Icons.clear, size: 16),
-                      onPressed: () {
-                        _searchController.clear();
-                        _filterSearch('');
-                      },
-                    )
-                    : null,
-            contentPadding: EdgeInsets.zero,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: Colors.grey.shade300),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 40,
+                child: OutlinedButton.icon(
+                  onPressed: _pickPeriod,
+                  icon: const Icon(Icons.date_range, size: 18),
+                  label: Text(
+                    _period == null
+                        ? "Semua Tanggal"
+                        : "${dayMonth.format(_period!.start)} – ${dayMonth.format(_period!.end)}",
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.black87,
+                    side: BorderSide(color: Colors.grey.shade300),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ),
+              if (_period != null)
+                IconButton(
+                  tooltip: "Hapus periode",
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () {
+                    setState(() => _period = null);
+                    fetchTransactions(page: 1);
+                  },
+                ),
+            ],
+          ),
+          if (!isLoading && errorMessage == null)
+            Text(
+              "$_total transaksi",
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Colors.black54,
+              ),
             ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: Colors.grey.shade200),
-            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchField(bool isMobile, double screenWidth) {
+    return SizedBox(
+      width: isMobile ? screenWidth - 80 : 400,
+      height: 40,
+      child: TextField(
+        controller: _searchController,
+        onChanged: _filterSearch,
+        decoration: InputDecoration(
+          hintText: "Cari nomor invoice...",
+          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+          prefixIcon: Icon(Icons.search, color: Colors.grey.shade400, size: 20),
+          suffixIcon:
+              _searchController.text.isNotEmpty
+                  ? IconButton(
+                    icon: const Icon(Icons.clear, size: 16),
+                    onPressed: () {
+                      _searchController.clear();
+                      _filterSearch('');
+                    },
+                  )
+                  : null,
+          contentPadding: EdgeInsets.zero,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: Colors.grey.shade300),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: Colors.grey.shade200),
           ),
         ),
       ),
