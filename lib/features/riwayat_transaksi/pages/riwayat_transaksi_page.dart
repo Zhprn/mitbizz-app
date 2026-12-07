@@ -582,7 +582,9 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Halaman ini tidak memuat setting tenant; transaksi mode barbershop selalu punya capster.
-        final showCapster = filteredData.any((d) => d['capster'] != null);
+        final showCapster = filteredData.any(
+          (d) => (d['capsters'] as List?)?.isNotEmpty ?? false,
+        );
         double minTableWidth = showCapster ? 1100 : 950;
         double tableWidth =
             constraints.maxWidth.isFinite &&
@@ -655,7 +657,7 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
                           ),
                           if (showCapster)
                             _buildFlexTextCell(
-                              data['capster']?['nama'] ?? '-',
+                              capsterNames(data['capsters']),
                               2,
                               false,
                             ),

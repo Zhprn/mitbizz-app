@@ -49,7 +49,12 @@ class _CheckoutModalState extends State<CheckoutModal> {
 
   List<dynamic> paymentMethods = [];
   List<dynamic> _capsters = [];
-  String? _capsterId;
+  // Satu dropdown per capster; key menjaga pilihan tiap baris saat baris lain dihapus.
+  final List<({int key, String? id})> _capsterRows = [(key: 0, id: null)];
+  int _nextCapsterRowKey = 1;
+
+  List<String> get _capsterIds =>
+      _capsterRows.map((r) => r.id).whereType<String>().toSet().toList();
   String? selectedPaymentMethodId;
   final TextEditingController _bayarController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
@@ -227,11 +232,80 @@ class _CheckoutModalState extends State<CheckoutModal> {
 
   /// true (dan memberi tahu kasir) bila mode barbershop aktif tapi capster belum dipilih.
   bool _capsterMissing() {
-    if (!widget.barbershopMode || _capsterId != null) return false;
+    if (!widget.barbershopMode || _capsterIds.isNotEmpty) return false;
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text("Pilih capster dulu!")));
     return true;
+  }
+
+  Widget _buildCapsterPicker(bool isCompact) {
+    final items =
+        _capsters
+            .map(
+              (c) => DropdownMenuItem(
+                value: c['id'].toString(),
+                child: Text(c['nama'] ?? '-', overflow: TextOverflow.ellipsis),
+              ),
+            )
+            .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, row) in _capsterRows.indexed) ...[
+          if (i > 0) const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey(row.key),
+                  initialValue: row.id,
+                  isDense: true,
+                  isExpanded: true,
+                  hint: Text(
+                    _capsters.isEmpty
+                        ? "Belum ada capster, tambahkan di web"
+                        : "Pilih capster",
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: TextStyle(
+                    fontSize: isCompact ? 14 : 16,
+                    color: Colors.black,
+                  ),
+                  iconSize: isCompact ? 20 : 28,
+                  items: items,
+                  onChanged:
+                      (val) => setState(
+                        () => _capsterRows[i] = (key: row.key, id: val),
+                      ),
+                  decoration: _inputDecoration(isCompact: isCompact).copyWith(
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: isCompact ? 8 : 12,
+                    ),
+                  ),
+                ),
+              ),
+              if (i > 0)
+                IconButton(
+                  tooltip: "Hapus capster",
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () => setState(() => _capsterRows.removeAt(i)),
+                ),
+            ],
+          ),
+        ],
+        if (_capsters.length > _capsterRows.length)
+          TextButton.icon(
+            onPressed:
+                () => setState(
+                  () => _capsterRows.add((key: _nextCapsterRowKey++, id: null)),
+                ),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text("Tambah Capster"),
+          ),
+      ],
+    );
   }
 
   Future<void> _fetchInitialData() async {
@@ -339,7 +413,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
       "completedAt": DateTime.now().toIso8601String(),
       "nama": _finalCustomerName,
       "noHp": _noHp,
-      "capsterId": _capsterId,
+      "capsterIds": _capsterIds,
       "tipe": tipeOrder,
       "bayar": bayarValue.toString(),
       "kembali": _kembalian.toString(),
@@ -420,7 +494,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
         "notes": notes,
         "nama": _finalCustomerName,
         "noHp": _noHp,
-        "capsterId": _capsterId,
+        "capsterIds": _capsterIds,
         "nomorAntrian": "1",
         "items":
             widget.cartItems
@@ -519,7 +593,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
       "notes": finalNotes,
       "nama": _finalCustomerName,
       "noHp": _noHp,
-      "capsterId": _capsterId,
+      "capsterIds": _capsterIds,
       "nomorAntrian": "1",
       "items":
           widget.cartItems
@@ -912,6 +986,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
         ),
         SizedBox(height: isCompact ? 16 : 20),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: Column(
@@ -942,43 +1017,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
                     isCompact,
                   ),
                   if (widget.barbershopMode)
-                    DropdownButtonFormField<String>(
-                      initialValue: _capsterId,
-                      isDense: true,
-                      isExpanded: true,
-                      hint: Text(
-                        _capsters.isEmpty
-                            ? "Belum ada capster, tambahkan di web"
-                            : "Pilih capster",
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      style: TextStyle(
-                        fontSize: isCompact ? 14 : 16,
-                        color: Colors.black,
-                      ),
-                      iconSize: isCompact ? 20 : 28,
-                      items:
-                          _capsters
-                              .map(
-                                (c) => DropdownMenuItem(
-                                  value: c['id'].toString(),
-                                  child: Text(
-                                    c['nama'] ?? '-',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                      onChanged: (val) => setState(() => _capsterId = val),
-                      decoration: _inputDecoration(
-                        isCompact: isCompact,
-                      ).copyWith(
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: isCompact ? 8 : 12,
-                        ),
-                      ),
-                    )
+                    _buildCapsterPicker(isCompact)
                   else
                     SizedBox(
                       height: isCompact ? 40 : 48,

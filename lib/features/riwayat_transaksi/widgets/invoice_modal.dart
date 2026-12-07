@@ -3,6 +3,12 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:intl/intl.dart';
 import '../../../core/services/print_service.dart';
 
+/// "Andi, Budi" dari daftar capster transaksi; "-" bila tidak ada.
+String capsterNames(dynamic capsters) {
+  final names = (capsters as List? ?? []).map((c) => c['nama']).join(', ');
+  return names.isEmpty ? '-' : names;
+}
+
 class InvoiceModal extends StatefulWidget {
   final Map<String, dynamic> orderData;
   final Map<String, dynamic> outletData;
@@ -213,10 +219,7 @@ class _InvoiceModalState extends State<InvoiceModal> {
               ],
               if (tenantSettings['barbershopMode'] == true) ...[
                 const SizedBox(height: 12),
-                _buildMetaText(
-                  "Capster",
-                  orderData['capster']?['nama']?.toString() ?? '-',
-                ),
+                _buildMetaText("Capster", capsterNames(orderData['capsters'])),
               ],
               if (showNotes) ...[
                 const SizedBox(height: 12),
