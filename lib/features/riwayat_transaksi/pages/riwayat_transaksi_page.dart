@@ -438,7 +438,9 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
   Widget _buildTable(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        double minTableWidth = 950;
+        // Halaman ini tidak memuat setting tenant; transaksi mode barbershop selalu punya capster.
+        final showCapster = filteredData.any((d) => d['capster'] != null);
+        double minTableWidth = showCapster ? 1100 : 950;
         double tableWidth =
             constraints.maxWidth.isFinite &&
                     constraints.maxWidth > minTableWidth
@@ -470,6 +472,7 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
                       children: [
                         _buildFlexTextCell("No. Invoice", 3, true),
                         _buildFlexTextCell("Tanggal", 2, true),
+                        if (showCapster) _buildFlexTextCell("Capster", 2, true),
                         _buildFlexTextCell("Item", 1, true),
                         _buildFlexTextCell("Subtotal", 2, true),
                         _buildFlexTextCell("Diskon", 1, true),
@@ -507,6 +510,12 @@ class _RiwayatTransaksiPageState extends State<RiwayatTransaksiPage> {
                             2,
                             false,
                           ),
+                          if (showCapster)
+                            _buildFlexTextCell(
+                              data['capster']?['nama'] ?? '-',
+                              2,
+                              false,
+                            ),
                           _buildFlexTextCell(
                             "${data['itemCount'] ?? 0} Items",
                             1,
