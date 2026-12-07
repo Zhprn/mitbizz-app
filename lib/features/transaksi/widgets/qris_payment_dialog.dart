@@ -34,29 +34,182 @@ bool isQrisMethod(List<dynamic> methods, String? id) => methods.any(
       (m['nama']?.toString().toLowerCase().contains('qris') ?? false),
 );
 
-/// Membuat QRIS untuk open bill [orderId] dan menampilkannya sampai dibayar.
+/// Langsung membuka dialog: menyimpan pesanan lewat [orderId], membuat QRIS,
+/// lalu menampilkannya sampai dibayar. Kegagalan ditampilkan di dialog dengan
+/// tombol Coba lagi, jadi [orderId] bisa dipanggil lebih dari sekali.
 ///
 /// Mengembalikan pesanan yang sudah selesai, atau null bila belum dibayar
 /// (pesanan tetap berada di Open Bill).
 Future<Map<String, dynamic>?> payWithQris(
   BuildContext context, {
-  required String orderId,
+  required Future<String> Function() orderId,
   required Map<String, dynamic> details,
-}) async {
+}) {
   final auth = context.read<AuthProvider>();
-  final payment = _decode(
-    await auth
-        .authenticatedPost('/api/qris-payments', {'orderId': orderId, ...details})
-        .timeout(_timeout),
-  );
-  if (payment['order'] != null) return payment['order'];
-  if (!context.mounted) return null;
-
   return showDialog<Map<String, dynamic>>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => QrisPaymentDialog(payment: payment, auth: auth),
+    builder: (_) => _QrisStart(auth: auth, orderId: orderId, details: details),
   );
+}
+
+/// Tahap menyiapkan QRIS; berganti menjadi [QrisPaymentDialog] begitu QR siap.
+class _QrisStart extends StatefulWidget {
+  final AuthProvider auth;
+  final Future<String> Function() orderId;
+  final Map<String, dynamic> details;
+
+  const _QrisStart({
+    required this.auth,
+    required this.orderId,
+    required this.details,
+  });
+
+  @override
+  State<_QrisStart> createState() => _QrisStartState();
+}
+
+class _QrisStartState extends State<_QrisStart> {
+  Map<String, dynamic>? _payment;
+  String _step = "Menyimpan pesanan...";
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    setState(() {
+      _error = null;
+      _step = "Menyimpan pesanan...";
+    });
+    try {
+      final id = await widget.orderId().timeout(_timeout);
+      if (!mounted) return;
+      setState(() => _step = "Membuat QRIS...");
+      // Mengulang aman: backend memakai lagi QR yang masih berlaku untuk bill ini.
+      final payment = _decode(
+        await widget.auth
+            .authenticatedPost('/api/qris-payments', {
+              'orderId': id,
+              ...widget.details,
+            })
+            .timeout(_timeout),
+      );
+      if (!mounted) return;
+      if (payment['order'] != null) {
+        Navigator.pop(context, Map<String, dynamic>.from(payment['order']));
+        return;
+      }
+      setState(() => _payment = payment);
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+        () =>
+            _error =
+                e is String
+                    ? e
+                    : e is TimeoutException
+                    ? "Server terlalu lama merespons. Coba lagi."
+                    : "Koneksi bermasalah. Coba lagi.",
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_payment != null) {
+      return QrisPaymentDialog(payment: _payment!, auth: widget.auth);
+    }
+    final isCompact = MediaQuery.of(context).size.width < 1000;
+    final buttonPadding = EdgeInsets.symmetric(vertical: isCompact ? 12 : 16);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+    );
+    return PopScope(
+      canPop: false,
+      child: Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Padding(
+            padding: EdgeInsets.all(isCompact ? 16 : 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  "Pembayaran QRIS",
+                  style: TextStyle(
+                    fontSize: isCompact ? 16 : 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: isCompact ? 20 : 28),
+                if (_error == null) ...[
+                  const CircularProgressIndicator(color: _blue),
+                  const SizedBox(height: 16),
+                  Text(_step, style: TextStyle(color: Colors.grey.shade700)),
+                ] else ...[
+                  const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                  const SizedBox(height: 12),
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ],
+                SizedBox(height: isCompact ? 20 : 28),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: _blue),
+                          padding: buttonPadding,
+                          shape: shape,
+                        ),
+                        child: const Text(
+                          "Batal",
+                          style: TextStyle(
+                            color: _blue,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: _start,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _blue,
+                            padding: buttonPadding,
+                            shape: shape,
+                          ),
+                          child: const Text(
+                            "Coba lagi",
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Map<String, dynamic> _decode(http.Response res) {
@@ -258,10 +411,7 @@ class _QrisPaymentDialogState extends State<QrisPaymentDialog> {
           Text(
             _message!,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: isCompact ? 12 : 14,
-              color: Colors.red,
-            ),
+            style: TextStyle(fontSize: isCompact ? 12 : 14, color: Colors.red),
           ),
         ],
         SizedBox(height: gap),

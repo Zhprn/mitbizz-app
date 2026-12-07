@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeAuth extends AuthProvider {
   Map<String, dynamic> created = {};
+  FutureOr<http.Response> Function()? onCreate;
   http.Response Function() onCheck = () => http.Response('', 500);
   http.Response Function() onCancel = () => http.Response('', 500);
 
@@ -22,7 +24,10 @@ class FakeAuth extends AuthProvider {
   Future<http.Response> authenticatedPost(
     String endpoint,
     Map<String, dynamic> body,
-  ) async => endpoint.endsWith('/cancel') ? onCancel() : ok(created);
+  ) async =>
+      endpoint.endsWith('/cancel')
+          ? onCancel()
+          : (onCreate ?? () => ok(created))();
 }
 
 http.Response ok(Map<String, dynamic> data) =>
@@ -42,6 +47,7 @@ void main() {
   Map<String, dynamic>? result;
   Object? error;
   bool done = false;
+  int saves = 0;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -54,6 +60,7 @@ void main() {
     result = null;
     error = null;
     done = false;
+    saves = 0;
   });
 
   Future<void> open(WidgetTester tester) async {
@@ -73,7 +80,10 @@ void main() {
                       try {
                         result = await payWithQris(
                           context,
-                          orderId: 'o1',
+                          orderId: () async {
+                            saves++;
+                            return 'o1';
+                          },
                           details: {},
                         );
                       } catch (e) {
@@ -229,5 +239,34 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(error, null);
+  });
+
+  testWidgets('dialog langsung tampil; gagal bisa dicoba lagi', (tester) async {
+    auth.onCreate = () => http.Response('{"message":"DOKU: sibuk"}', 502);
+    await open(tester);
+    expect(find.text('DOKU: sibuk'), findsOneWidget);
+    expect(error, null);
+
+    auth.onCreate = null;
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('halaman https://doku/pay'), findsOneWidget);
+    expect(saves, 2);
+  });
+
+  testWidgets('Batal saat QRIS sedang dibuat menutup dialog', (tester) async {
+    final never = Completer<http.Response>();
+    auth.onCreate = () => never.future;
+    await open(tester);
+    expect(find.text('Membuat QRIS...'), findsOneWidget);
+
+    await tester.tap(find.text('Batal'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(done, true);
+    expect(result, null);
+    // Permintaan yang tertinggal habis waktunya tanpa mengganggu layar.
+    await tester.pump(const Duration(seconds: 21));
   });
 }

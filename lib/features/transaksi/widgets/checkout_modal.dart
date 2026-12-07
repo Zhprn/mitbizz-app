@@ -36,6 +36,9 @@ class CheckoutModal extends StatefulWidget {
 
 class _CheckoutModalState extends State<CheckoutModal> {
   bool _isSubmitting = false;
+  // Satu open bill per checkout: Coba lagi atau klik ulang memakai bill yang sama.
+  Future<String>? _qrisBill;
+  String? _qrisBillId;
   bool _isFinished = false;
   bool _qrisEnabled = false;
   dynamic _orderData;
@@ -380,8 +383,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
             ? "[$_orderType] ${_notesController.text}".trim()
             : _notesController.text.trim();
 
-    bool billSaved = false;
-    try {
+    Future<String> saveBill() async {
       final res = await authProv.authenticatedPost('/api/openbills', {
         "tenantId": authProv.tenantId,
         "outletId": authProv.outletId,
@@ -406,12 +408,18 @@ class _CheckoutModalState extends State<CheckoutModal> {
       if (res.statusCode != 200 && res.statusCode != 201) {
         throw resBody['message'] ?? "Gagal menyimpan pesanan";
       }
-      billSaved = true;
-      if (!mounted) return;
+      return _qrisBillId = resBody['data']['id'].toString();
+    }
 
+    try {
       final order = await payWithQris(
         context,
-        orderId: resBody['data']['id'],
+        orderId:
+            () =>
+                _qrisBill ??= saveBill().catchError((Object e) {
+                  _qrisBill = null;
+                  throw e;
+                }),
         details: {
           "paymentMethodId": selectedPaymentMethodId,
           "jumlahPajak": _localPajak.toString(),
@@ -434,7 +442,7 @@ class _CheckoutModalState extends State<CheckoutModal> {
           _finalKembalian = 0;
           _isFinished = true;
         });
-      } else {
+      } else if (_qrisBillId != null) {
         messenger.showSnackBar(
           const SnackBar(
             content: Text("Belum dibayar, tersimpan di Open Bill"),
@@ -444,19 +452,10 @@ class _CheckoutModalState extends State<CheckoutModal> {
       }
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: Colors.red,
-          content: Text(
-            billSaved
-                ? "QRIS gagal: $e. Pesanan tersimpan di Open Bill."
-                : "Gagal: $e",
-          ),
-        ),
+        SnackBar(backgroundColor: Colors.red, content: Text("Gagal: $e")),
       );
-      // Pesanan sudah tersimpan; jangan sampai tersimpan dua kali.
-      if (billSaved && mounted) Navigator.pop(context);
     } finally {
-      if (billSaved) widget.onSuccess();
+      if (_qrisBillId != null) widget.onSuccess();
       if (mounted) setState(() => _isSubmitting = false);
     }
   }

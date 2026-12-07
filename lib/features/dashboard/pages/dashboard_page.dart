@@ -27,7 +27,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   bool _isLoadingDashboard = false;
   int _totalDiskon = 0;
-  int _totalPajak = 0;
+  int totalPenjualan = 0;
   List<dynamic> _openBills = [];
   final _formKey = GlobalKey<FormState>();
 
@@ -76,8 +76,8 @@ class _DashboardPageState extends State<DashboardPage> {
             _totalDiskon =
                 (num.tryParse(data['totalDiskon']?.toString() ?? '0') ?? 0)
                     .round();
-            _totalPajak =
-                (num.tryParse(data['totalPajak']?.toString() ?? '0') ?? 0)
+            totalPenjualan =
+                (num.tryParse(data['totalPenjualan']?.toString() ?? '0') ?? 0)
                     .round();
           }
 
@@ -144,18 +144,18 @@ class _DashboardPageState extends State<DashboardPage> {
                       children: [
                         Expanded(
                           child: _buildStat(
-                            formatCurrency.format(_totalDiskon),
-                            "Total Diskon",
-                            Icons.discount_outlined,
+                            formatCurrency.format(totalPenjualan),
+                            "Total Penjualan",
+                            Icons.account_balance_outlined,
                             isMobile,
                           ),
                         ),
                         SizedBox(width: isMobile ? 8 : 16),
                         Expanded(
                           child: _buildStat(
-                            formatCurrency.format(_totalPajak),
-                            "Total Pajak",
-                            Icons.account_balance_outlined,
+                            formatCurrency.format(_totalDiskon),
+                            "Total Diskon",
+                            Icons.discount_outlined,
                             isMobile,
                           ),
                         ),

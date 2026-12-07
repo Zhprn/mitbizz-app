@@ -250,7 +250,7 @@ class _OpenBillDetailModalState extends State<OpenBillDetailModal> {
       if (_qrisEnabled && isQrisMethod(_allPaymentMethods, _selectedPaymentId)) {
         responseData = await payWithQris(
           context,
-          orderId: widget.bill['id'].toString(),
+          orderId: () async => widget.bill['id'].toString(),
           details: {
             "paymentMethodId": _selectedPaymentId,
             "notes": payload["notes"],
